@@ -1,0 +1,155 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[brazil]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{url}
+
+\begin{document}
+
+\title{Previsão de Risco de Diabetes com Aprendizado de Máquina: Comparação entre Regressão Logística, Árvore de Decisão e Random Forest}
+
+\author{\IEEEauthorblockN{Guilherme Albuquerque Dos Reis Gomes}
+\IEEEauthorblockA{Curso de Ciência da Computação\\
+Disciplina de Inteligência Artificial}
+}
+
+\maketitle
+
+\begin{abstract}
+O diabetes é uma doença crônica de alta prevalência no Brasil, e boa parte dos casos permanece sem diagnóstico. Este trabalho investiga se modelos de aprendizado de máquina conseguem identificar pessoas com diabetes a partir de oito medidas clínicas básicas, servindo como ferramenta de triagem. Utilizou-se o \textit{Pima Indians Diabetes Database} (768 pacientes) e foram comparados três classificadores: Regressão Logística, Árvore de Decisão e Random Forest. Os valores biologicamente impossíveis foram tratados como ausentes e imputados pela mediana, e o desbalanceamento entre classes foi compensado por pesos. No conjunto de teste, o Random Forest obteve AUC de 0,821 e o melhor F1 (0,672), enquanto a Árvore de Decisão alcançou a maior sensibilidade (0,833). A Regressão Logística teve desempenho próximo ao do Random Forest (AUC de 0,813), sendo mais simples de interpretar. A glicose foi a variável mais influente, seguida de IMC e idade.
+\end{abstract}
+
+\begin{IEEEkeywords}
+diabetes, aprendizado de máquina, classificação, random forest, regressão logística, triagem
+\end{IEEEkeywords}
+
+\section{Introdução}
+O diabetes \textit{mellitus} é uma das doenças crônicas mais comuns no mundo. Segundo o IDF Diabetes Atlas \cite{idf}, o Brasil está entre os países com maior número de adultos com a doença, e uma parcela relevante desses casos não é diagnosticada. O diagnóstico tardio aumenta o risco de complicações graves, como doenças cardiovasculares, insuficiência renal e amputações.
+
+Em serviços de saúde com poucos recursos, nem todos podem passar por exames confirmatórios. Uma ferramenta de triagem que aponte quem tem maior risco ajudaria a priorizar esses exames. Este trabalho não pretende substituir o diagnóstico médico, e sim avaliar se modelos de aprendizado de máquina conseguem fazer essa triagem com dados clínicos simples.
+
+\subsection{Pergunta de pesquisa}
+É possível prever, com boa sensibilidade, se uma pessoa tem diabetes a partir de oito medidas clínicas básicas, usando aprendizado de máquina?
+
+\subsection{Hipóteses}
+\begin{itemize}
+\item \textbf{H1:} a concentração de glicose será a variável mais importante para a previsão.
+\item \textbf{H2:} o Random Forest terá desempenho superior aos modelos individuais, por combinar várias árvores.
+\item \textbf{H3:} a Regressão Logística, mesmo sendo mais simples, terá desempenho próximo ao do Random Forest.
+\end{itemize}
+
+\section{Modelos de IA pesquisados}
+Como a tarefa é decidir entre duas classes (tem ou não diabetes), foram escolhidos três modelos de classificação supervisionada, com níveis diferentes de complexidade e interpretabilidade.
+
+\textbf{Regressão Logística.} Modelo linear que estima a probabilidade de o paciente pertencer à classe positiva. Foi escolhida por ser a referência clássica na área da saúde: cada coeficiente mostra o quanto uma variável aumenta ou diminui o risco, o que facilita a explicação para profissionais de saúde.
+
+\textbf{Árvore de Decisão.} Divide os dados em uma sequência de perguntas do tipo ``glicose $>$ 127?''. Foi escolhida porque o resultado pode ser lido como um fluxograma, próximo do raciocínio clínico. A profundidade foi limitada a 4 para evitar sobreajuste.
+
+\textbf{Random Forest.} Conjunto de muitas árvores treinadas em amostras diferentes dos dados, cuja decisão final é a votação entre elas \cite{breiman}. Foi escolhido por capturar relações não lineares, ser robusto a ruído e fornecer a importância de cada variável.
+
+\section{Dataset}
+Foi utilizado o \textit{Pima Indians Diabetes Database}, originalmente do National Institute of Diabetes and Digestive and Kidney Diseases (NIDDK) e disponível publicamente no Kaggle e no OpenML \cite{smith,kaggle}. Ele contém 768 mulheres com pelo menos 21 anos, de origem indígena Pima, das quais 268 (34,9\%) têm diabetes. As oito variáveis de entrada estão na Tabela~\ref{tab:vars}.
+
+\begin{table}[htbp]
+\caption{Variáveis do dataset}
+\label{tab:vars}
+\centering
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Variável} & \textbf{Descrição} \\
+\midrule
+Pregnancies & Número de gestações \\
+Glucose & Glicose plasmática (teste oral, 2\,h) \\
+BloodPressure & Pressão diastólica (mmHg) \\
+SkinThickness & Dobra cutânea do tríceps (mm) \\
+Insulin & Insulina sérica (2\,h) \\
+BMI & Índice de massa corporal \\
+DPF & Função de histórico familiar \\
+Age & Idade (anos) \\
+Outcome & Classe: 1 = diabetes, 0 = não \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Um problema conhecido do dataset são os zeros em variáveis onde zero é impossível. Foram encontrados zeros em Insulin (374), SkinThickness (227), BloodPressure (35), BMI (11) e Glucose (5).
+
+\section{Metodologia dos experimentos}
+Os experimentos foram feitos em Python com a biblioteca scikit-learn \cite{sklearn}, seguindo as etapas abaixo. O código está disponível no repositório do trabalho.
+
+\begin{enumerate}
+\item \textbf{Limpeza:} os zeros impossíveis foram convertidos em valores ausentes.
+\item \textbf{Divisão:} 80\% dos dados para treino e 20\% para teste (154 pacientes), com estratificação para manter a proporção de classes. Semente aleatória fixa (42) para reprodutibilidade.
+\item \textbf{Pré-processamento:} imputação pela mediana e padronização (média 0, desvio 1), dentro de um \textit{pipeline} ajustado só no treino, evitando vazamento de dados.
+\item \textbf{Desbalanceamento:} uso de \texttt{class\_weight="balanced"}, que dá mais peso aos casos positivos.
+\item \textbf{Validação:} validação cruzada estratificada de 5 partes no treino, medindo a AUC.
+\item \textbf{Avaliação final:} no conjunto de teste, com acurácia, precisão, sensibilidade (\textit{recall}), F1 e AUC-ROC.
+\end{enumerate}
+
+Como o objetivo é triagem, a sensibilidade foi considerada a métrica mais importante: deixar de identificar um diabético (falso negativo) é mais grave do que pedir um exame a mais (falso positivo).
+
+\section{Resultados e discussão}
+A Tabela~\ref{tab:res} resume o desempenho dos três modelos.
+
+\begin{table}[htbp]
+\caption{Desempenho no conjunto de teste (n = 154)}
+\label{tab:res}
+\centering
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Métrica} & \textbf{Reg. Log.} & \textbf{Árvore} & \textbf{R. Forest} \\
+\midrule
+Acurácia & 0,734 & 0,708 & \textbf{0,740} \\
+Precisão & \textbf{0,603} & 0,556 & \textbf{0,603} \\
+Sensibilidade & 0,704 & \textbf{0,833} & 0,759 \\
+F1 & 0,650 & 0,667 & \textbf{0,672} \\
+AUC-ROC & 0,813 & 0,767 & \textbf{0,821} \\
+\midrule
+AUC (CV, treino) & \textbf{0,844} & 0,786 & 0,838 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+O Random Forest teve a melhor AUC (0,821) e o melhor F1 no teste, mas a vantagem sobre a Regressão Logística foi pequena (0,008 de AUC). Na validação cruzada, a Regressão Logística chegou a ficar levemente à frente (0,844 contra 0,838). Assim, a H2 foi confirmada apenas parcialmente, e a H3 foi confirmada: o modelo mais simples ficou praticamente empatado com o mais complexo.
+
+A Árvore de Decisão teve a menor AUC, mas a maior sensibilidade (0,833): identificou 45 dos 54 diabéticos do teste, contra 41 do Random Forest e 38 da Regressão Logística. Em contrapartida, gerou mais falsos positivos (36). Para triagem, essa troca pode ser aceitável, já que o custo de um exame extra é baixo.
+
+A Tabela~\ref{tab:imp} mostra a importância das variáveis segundo o Random Forest. A glicose foi a mais influente, com cerca de um terço da importância total, confirmando a H1. Em seguida vieram IMC e idade, o que está de acordo com fatores de risco conhecidos na literatura médica.
+
+\begin{table}[htbp]
+\caption{Importância das variáveis (Random Forest)}
+\label{tab:imp}
+\centering
+\begin{tabular}{@{}lc@{}}
+\toprule
+\textbf{Variável} & \textbf{Importância} \\
+\midrule
+Glucose & 0,327 \\
+BMI & 0,179 \\
+Age & 0,124 \\
+Insulin & 0,110 \\
+DPF & 0,089 \\
+SkinThickness & 0,060 \\
+Pregnancies & 0,058 \\
+BloodPressure & 0,052 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Limitações.} O dataset é pequeno, contém apenas mulheres de uma população específica e tem muitos valores ausentes em insulina e dobra cutânea. Por isso, os resultados não podem ser generalizados diretamente para a população brasileira.
+
+\section{Conclusão}
+Os três modelos conseguiram prever diabetes com AUC entre 0,77 e 0,82 usando apenas dados clínicos simples, o que responde positivamente à pergunta de pesquisa. Na prática, a Regressão Logística é uma boa escolha: tem desempenho próximo ao do Random Forest e é fácil de explicar. Se a prioridade for não deixar nenhum caso passar, a Árvore de Decisão oferece maior sensibilidade. Como trabalhos futuros, sugere-se testar o método com dados brasileiros e ajustar o limiar de decisão para aumentar ainda mais a sensibilidade.
+
+\begin{thebibliography}{00}
+\bibitem{idf} International Diabetes Federation, \textit{IDF Diabetes Atlas}, 11th ed. Brussels: IDF, 2025. [Online]. Available: \url{https://diabetesatlas.org/}
+\bibitem{smith} J. W. Smith, J. E. Everhart, W. C. Dickson, W. C. Knowler and R. S. Johannes, ``Using the ADAP learning algorithm to forecast the onset of diabetes mellitus,'' in \textit{Proc. Annu. Symp. Comput. Appl. Med. Care}, 1988, pp. 261--265.
+\bibitem{kaggle} UCI Machine Learning, ``Pima Indians Diabetes Database,'' Kaggle. [Online]. Available: \url{https://www.kaggle.com/datasets/uciml/pima-indians-diabetes-database}
+\bibitem{breiman} L. Breiman, ``Random forests,'' \textit{Machine Learning}, vol. 45, no. 1, pp. 5--32, 2001.
+\bibitem{sklearn} F. Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \textit{J. Mach. Learn. Res.}, vol. 12, pp. 2825--2830, 2011.
+\end{thebibliography}
+
+\end{document}
